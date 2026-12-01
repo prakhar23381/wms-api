@@ -4,7 +4,7 @@ from django.http import JsonResponse
 from rest_framework import mixins, status, viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
-from rest_framework.exceptions import AuthenticationFailed, NotFound
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -55,7 +55,11 @@ class LoginView(APIView):
             request, username=ser.validated_data["username"].strip(), password=ser.validated_data["password"]
         )
         if user is None:
-            raise AuthenticationFailed("Invalid username or password.")
+            # 401 (not DRF's default 403 for header-less auth classes) so clients treat it as a login failure.
+            return Response(
+                {"detail": "Invalid username or password.", "code": "invalid_credentials", "field_errors": {}},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
         token, _ = Token.objects.get_or_create(user=user)
         return Response({"token": token.key, "user": UserSummarySerializer(user).data})
 
